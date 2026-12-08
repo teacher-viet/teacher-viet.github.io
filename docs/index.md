@@ -7,7 +7,7 @@ This website gives you a taste of what you can learn to do at <a href="https://t
 
 If you already know some Vietnamese, then I hope that this website will give you a chance to <a href="https://teacher-viet.github.io/Elementary.html">practice</a> and motivate you to learn more. There are activities that focus on vocabulary and phrases, listening and speaking.
 
-There is also a speaking practice tool for you to <a href="https://teacher-viet.github.io/vietnamese-practice.html">check your pronunciation</a>.
+There is also a speaking practice tool for you to <a href="https://teacher-viet.github.io/level1/vietnamese-practice.html">check your pronunciation</a>.
 
 I enjoy teaching and I am very happy to have the chance to introduce my culture and language to you.
 <h3>Page listing</h3>
