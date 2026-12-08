@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vietnamese Speaking Practice (v8)</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --primary: #0969da;
+      --primary-hover: #0550ae;
+      --danger: #cf222e;
+      --success: #1a7f37;
+      --warn-bg: #fff8c5;
+      --warn-border: #d4a72c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px 16px 60px;
+      line-height: 1.5;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; margin: 0 0 6px; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    details summary { font-weight: 600; cursor: pointer; user-select: none; }
+    .settings-row {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input[type="password"], select, textarea {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .settings-row input, .settings-row select { flex: 1; min-width: 220px; }
+    textarea { width: 100%; min-height: 110px; resize: vertical; margin-top: 8px; font-size: 1rem; }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover { background: var(--primary-hover); }
+    button.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .sentence-header { font-size: 0.85rem; color: var(--muted); margin-bottom: 8px; }
+    .target-text {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin: 8px 0 14px;
+      padding: 12px;
+      background: #f6f8fa;
+      border-radius: 8px;
+    }
+    .target-text.hidden-text {
+      color: transparent;
+      text-shadow: 0 0 10px rgba(0,0,0,0.35);
+      user-select: none;
+    }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .meter-wrap {
+      margin-top: 10px;
+      height: 8px;
+      width: 100%;
+      background: #eaeef2;
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+    }
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      transition: width 0.06s linear;
+    }
+    .playback-box {
+      margin-top: 12px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .playback-box audio { height: 36px; max-width: 100%; }
+    .result-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .result-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .transcript { font-size: 1.15rem; font-weight: 500; }
+    .word-match { color: var(--success); font-weight: 700; }
+    .word-miss { color: var(--danger); font-weight: 700; text-decoration: underline; }
+    .southern-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .status-msg { font-size: 0.88rem; color: var(--muted); margin-top: 8px; }
+    .error-msg { color: var(--danger); font-size: 0.9rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Vietnamese Speaking Practice</h1>
+    <p class="subtitle">Paste sentences from your class notes, book or language website, hide the text to test your memory, and speak aloud to check your pronunciation with Deepgram.</p>
+
+    <div class="card">
+      <details id="settingsDetails" open>
+        <summary>Settings (Deepgram API Key &amp; Microphone)</summary>
+        <div class="settings-row">
+          <input type="password" id="apiKeyInput" placeholder="Paste your Deepgram Secret (API Key) here..." />
+          <button type="button" class="primary" id="saveKeyBtn">Save Key</button>
+        </div>
+        <div class="settings-row">
+          <select id="micSelect">
+            <option value="">Default Microphone</option>
+          </select>
+          <button type="button" id="connectMicBtn">Connect Mic (Ask Once)</button>
+        </div>
+        <div id="keyStatus" class="status-msg"></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <label for="storyInput"><strong>Paste Vietnamese Sentences (one sentence per line):</strong></label>
+      <textarea id="storyInput" placeholder="Chào anh, cho mình một ly cà phê sữa đá nha.&#10;Cái này bao nhiêu tiền vậy chị?"></textarea>
+      <div style="margin-top: 10px;">
+        <button type="button" class="primary" id="startPracticeBtn">Start Practice</button>
+      </div>
+    </div>
+
+    <div id="cardsContainer"></div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var keyInput = document.getElementById("apiKeyInput");
+      var keyStatus = document.getElementById("keyStatus");
+      var settingsDetails = document.getElementById("settingsDetails");
+      var micSelect = document.getElementById("micSelect");
+      var saveKeyBtn = document.getElementById("saveKeyBtn");
+      var connectMicBtn = document.getElementById("connectMicBtn");
+      var startPracticeBtn = document.getElementById("startPracticeBtn");
+      var cardsContainer = document.getElementById("cardsContainer");
+
+      var persistentStream = null;
+      var activeRecorder = null;
+      var meterTimer = null;
+      var audioCtx = null;
+
+      var savedKey = localStorage.getItem("deepgram_api_key");
+      if (savedKey) {
+        keyInput.value = savedKey;
+        keyStatus.textContent = "API key loaded automatically from your browser.";
+        settingsDetails.open = false;
+      }
+
+      saveKeyBtn.addEventListener("click", function () {
+        var val = keyInput.value.trim();
+        if (!val) {
+          keyStatus.textContent = "Please paste a valid Deepgram API key first.";
+          return;
+        }
+        localStorage.setItem("deepgram_api_key", val);
+        keyStatus.textContent = "Saved! Your key will be remembered automatically.";
+        settingsDetails.open = false;
+      });
+
+      async function populateMics() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          var devices = await navigator.mediaDevices.enumerateDevices();
+          var mics = devices.filter(function (d) { return d.kind === "audioinput"; });
+          var current = micSelect.value;
+          micSelect.innerHTML = '<option value="">Default Microphone</option>';
+          mics.forEach(function (mic, i) {
+            var opt = document.createElement("option");
+            opt.value = mic.deviceId;
+            opt.textContent = mic.label || ("Microphone " + (i + 1));
+            micSelect.appendChild(opt);
+          });
+          if (current) micSelect.value = current;
+        } catch (e) {}
+      }
+
+      async function ensureMicStream(statusTarget) {
+        if (persistentStream && persistentStream.active) {
+          var tracks = persistentStream.getAudioTracks();
+          if (tracks.length > 0 && tracks[0].readyState === "live") {
+            return persistentStream;
+          }
+        }
+        var constraints = {
+          audio: micSelect.value
+            ? { deviceId: { exact: micSelect.value }, echoCancellation: true, noiseSuppression: true }
+            : { echoCancellation: true, noiseSuppression: true }
+        };
+        persistentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        await populateMics();
+        if (statusTarget) {
+          statusTarget.textContent = "Microphone connected for this session (no more popups).";
+        }
+        return persistentStream;
+      }
+
+      connectMicBtn.addEventListener("click", async function () {
+        try {
+          if (persistentStream) {
+            persistentStream.getTracks().forEach(function (t) { t.stop(); });
+            persistentStream = null;
+          }
+          await ensureMicStream(keyStatus);
+        } catch (err) {
+          keyStatus.innerHTML = '<span class="error-msg">Microphone error: ' + escapeHtml(err.message) + '</span>';
+        }
+      });
+
+      micSelect.addEventListener("change", function () {
+        if (persistentStream) {
+          persistentStream.getTracks().forEach(function (t) { t.stop(); });
+          persistentStream = null;
+        }
+        keyStatus.textContent = "Microphone changed. It will connect on your next recording.";
+      });
+
+      startPracticeBtn.addEventListener("click", function () {
+        var raw = document.getElementById("storyInput").value.trim();
+        cardsContainer.innerHTML = "";
+        if (!raw) return;
+
+        var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        lines.forEach(function (sentence, idx) {
+          var card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML =
+            '<div class="sentence-header">Sentence ' + (idx + 1) + ' of ' + lines.length + '</div>' +
+            '<div id="target-' + idx + '" class="target-text">' + escapeHtml(sentence) + '</div>' +
+            '<div class="controls">' +
+              '<button type="button" data-action="hide" data-idx="' + idx + '" id="hideBtn-' + idx + '">Hide Vietnamese</button>' +
+              '<button type="button" class="primary" data-action="record" data-idx="' + idx + '" id="recBtn-' + idx + '">Click to Speak</button>' +
+            '</div>' +
+            '<div id="meterWrap-' + idx + '" class="meter-wrap"><div id="meterBar-' + idx + '" class="meter-bar"></div></div>' +
+            '<div id="playbackBox-' + idx + '" class="playback-box">' +
+              '<button type="button" data-action="play" data-idx="' + idx + '">Play Back My Recording</button>' +
+              '<audio id="audio-' + idx + '" controls></audio>' +
+            '</div>' +
+            '<div id="status-' + idx + '" class="status-msg"></div>' +
+            '<div id="result-' + idx + '" class="result-box" style="display:none;"></div>';
+          cardsContainer.appendChild(card);
+        });
+      });
+
+      cardsContainer.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        var action = btn.getAttribute("data-action");
+        var idx = parseInt(btn.getAttribute("data-idx"), 10);
+
+        if (action === "hide") {
+          var el = document.getElementById("target-" + idx);
+          var isHidden = el.classList.toggle("hidden-text");
+          btn.textContent = isHidden ? "Show Vietnamese" : "Hide Vietnamese";
+        } else if (action === "record") {
+          handleRecordToggle(idx);
+        } else if (action === "play") {
+          var audioEl = document.getElementById("audio-" + idx);
+          if (audioEl && audioEl.src) {
+            audioEl.currentTime = 0;
+            audioEl.play();
+          }
+        }
+      });
+
+      function stopMeter(idx) {
+        if (meterTimer) {
+          clearInterval(meterTimer);
+          meterTimer = null;
+        }
+        var wrap = document.getElementById("meterWrap-" + idx);
+        var bar = document.getElementById("meterBar-" + idx);
+        if (wrap) wrap.style.display = "none";
+        if (bar) bar.style.width = "0%";
+      }
+
+      async function handleRecordToggle(idx) {
+        var apiKey = localStorage.getItem("deepgram_api_key");
+        var statusEl = document.getElementById("status-" + idx);
+        var recBtn = document.getElementById("recBtn-" + idx);
+        var meterWrap = document.getElementById("meterWrap-" + idx);
+        var meterBar = document.getElementById("meterBar-" + idx);
+
+        if (!apiKey) {
+          settingsDetails.open = true;
+          statusEl.innerHTML = '<span class="error-msg">Please paste and save your Deepgram API key in Settings first.</span>';
+          return;
+        }
+
+        if (activeRecorder && activeRecorder.state === "recording") {
+          activeRecorder.stop();
+          return;
+        }
+
+        try {
+          var stream = await ensureMicStream(null);
+          var chunks = [];
+          var mimeType = "";
+          if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+            mimeType = "audio/webm;codecs=opus";
+          } else if (MediaRecorder.isTypeSupported("audio/webm")) {
+            mimeType = "audio/webm";
+          } else if (MediaRecorder.isTypeSupported("audio/mp4")) {
+            mimeType = "audio/mp4";
+          }
+
+          var recorder = mimeType ? new MediaRecorder(stream, { mimeType: mimeType }) : new MediaRecorder(stream);
+          activeRecorder = recorder;
+
+          if (!audioCtx) {
+            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          var source = audioCtx.createMediaStreamSource(stream);
+          var analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          var dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+          meterWrap.style.display = "block";
+          meterTimer = setInterval(function () {
+            analyser.getByteTimeDomainData(dataArray);
+            var sum = 0;
+            for (var i = 0; i < dataArray.length; i++) {
+              var v = (dataArray[i] - 128) / 128;
+              sum += v * v;
+            }
+            var rms = Math.sqrt(sum / dataArray.length);
+            var pct = Math.min(100, Math.round(rms * 420));
+            meterBar.style.width = pct + "%";
+          }, 60);
+
+          recorder.ondataavailable = function (ev) {
+            if (ev.data && ev.data.size > 0) {
+              chunks.push(ev.data);
+            }
+          };
+
+          recorder.onstop = async function () {
+            stopMeter(idx);
+            try { source.disconnect(); } catch (e) {}
+            recBtn.classList.remove("recording");
+            recBtn.textContent = "Click to Speak";
+
+            var rawType = recorder.mimeType || mimeType || "audio/webm";
+            var cleanType = rawType.split(";")[0].trim() || "audio/webm";
+            var blob = new Blob(chunks, { type: cleanType });
+
+            var playbackBox = document.getElementById("playbackBox-" + idx);
+            var audioEl = document.getElementById("audio-" + idx);
+            if (audioEl.src) URL.revokeObjectURL(audioEl.src);
+            audioEl.src = URL.createObjectURL(blob);
+            playbackBox.style.display = "flex";
+
+            var kb = Math.max(1, Math.round(blob.size / 1024));
+            if (blob.size < 1500) {
+              statusEl.innerHTML = '<span class="error-msg">Recording was too short (' + kb + ' KB). Speak for at least 1 second before stopping.</span>';
+              return;
+            }
+
+            statusEl.textContent = "Transcribing " + kb + " KB (" + cleanType + ") with Deepgram...";
+            await sendToDeepgram(idx, blob, cleanType, apiKey);
+          };
+
+          recorder.start(200);
+          recBtn.classList.add("recording");
+          recBtn.textContent = "Stop & Check";
+          statusEl.textContent = "Listening... Watch the green bar move, then click Stop & Check.";
+        } catch (err) {
+          stopMeter(idx);
+          statusEl.innerHTML = '<span class="error-msg">Microphone error: ' + escapeHtml(err.message) + '</span>';
+        }
+      }
+
+      async function callDeepgramModel(modelName, audioBlob, cleanType, apiKey) {
+        var url = "https://api.deepgram.com/v1/listen?model=" + modelName + "&language=vi&punctuate=true&mip_opt_out=true";
+        var response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Authorization": "Token " + apiKey,
+            "Content-Type": cleanType
+          },
+          body: audioBlob
+        });
+        var data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.err_msg || data.message || ("HTTP " + response.status));
+        }
+        return data;
+      }
+
+      async function sendToDeepgram(idx, audioBlob, cleanType, apiKey) {
+        var statusEl = document.getElementById("status-" + idx);
+        var targetSentence = document.getElementById("target-" + idx).textContent;
+        var kb = Math.max(1, Math.round(audioBlob.size / 1024));
+
+        try {
+          var data = null;
+          var usedModel = "nova-3";
+          try {
+            data = await callDeepgramModel("nova-3", audioBlob, cleanType, apiKey);
+          } catch (e) {
+            usedModel = "nova-2";
+            data = await callDeepgramModel("nova-2", audioBlob, cleanType, apiKey);
+          }
+
+          var spoken = "";
+          if (data && data.results && data.results.channels && data.results.channels[0] && data.results.channels[0].alternatives && data.results.channels[0].alternatives[0]) {
+            spoken = data.results.channels[0].alternatives[0].transcript || "";
+          }
+
+          if (!spoken.trim() && usedModel === "nova-3") {
+            usedModel = "nova-2";
+            data = await callDeepgramModel("nova-2", audioBlob, cleanType, apiKey);
+            if (data && data.results && data.results.channels && data.results.channels[0] && data.results.channels[0].alternatives && data.results.channels[0].alternatives[0]) {
+              spoken = data.results.channels[0].alternatives[0].transcript || "";
+            }
+          }
+
+          statusEl.textContent = "";
+          renderComparison(idx, targetSentence, spoken, kb, usedModel);
+        } catch (err) {
+          statusEl.innerHTML = '<span class="error-msg">Deepgram error: ' + escapeHtml(err.message) + '</span>';
+        }
+      }
+
+      function normalizeWord(w) {
+        return w.toLowerCase().replace(/[.,!?;:"'()\[\]…–—]/g, "").trim();
+      }
+
+      function renderComparison(idx, target, spoken, kb, usedModel) {
+        var resultEl = document.getElementById("result-" + idx);
+        resultEl.style.display = "block";
+
+        if (!spoken.trim()) {
+          resultEl.innerHTML =
+            '<div class="error-msg">Deepgram (' + escapeHtml(usedModel) + ') returned an empty transcript for the ' + kb + ' KB clip. Try speaking slightly louder or pausing 0.5s after clicking Speak.</div>';
+          return;
+        }
+
+        var targetWords = target.split(/\s+/).map(normalizeWord).filter(Boolean);
+        var spokenTokens = spoken.split(/\s+/).filter(Boolean);
+
+        var hasMismatch = false;
+        var highlighted = spokenTokens.map(function (token) {
+          var clean = normalizeWord(token);
+          if (targetWords.indexOf(clean) !== -1) {
+            return '<span class="word-match">' + escapeHtml(token) + '</span>';
+          } else {
+            hasMismatch = true;
+            return '<span class="word-miss">' + escapeHtml(token) + '</span>';
+          }
+        }).join(" ");
+
+        var noteHtml = hasMismatch
+          ? '<div class="southern-note"><strong>Southern Accent Note:</strong> Red words may still be pronounced correctly—Southern tone mergers (<em>hỏi / ngã</em>) or <em>v / d / gi</em> and <em>tr / ch</em> consonants often transcribe as homophones.</div>'
+          : '';
+
+        resultEl.innerHTML =
+          '<div class="result-label">What Deepgram heard (' + escapeHtml(usedModel) + ', ' + kb + ' KB):</div>' +
+          '<div class="transcript">' + highlighted + '</div>' +
+          noteHtml;
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      populateMics();
+    });
+  </script>
+</body>
+</html>
